@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT Dashboard — NHOM02</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <nav class="sidebar" id="sidebar">
+    <div class="logo">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text">NHOM02</span>
+    </div>
+
+    <ul class="nav-menu">
+      <li class="nav-item active" data-page="dashboard" title="Dashboard">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Dashboard</span>
+      </li>
+      <li class="nav-item" data-page="devices" title="Devices">
+        <span class="nav-icon">📡</span>
+        <span class="nav-label">Devices</span>
+      </li>
+      <li class="nav-item" data-page="stats" title="Statistics">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Statistics</span>
+      </li>
+      <li class="nav-item" data-page="settings" title="Settings">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Settings</span>
+      </li>
+    </ul>
+
+    <!-- WebSocket Connection Status -->
+    <div class="sidebar-footer">
+      <div class="ws-status" id="wsStatus">
+        <span class="status-dot offline" id="wsDot"></span>
+        <span id="wsLabel">Connecting…</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ===================== MAIN CONTENT ===================== -->
+  <main class="main-content">
+
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <p class="page-subtitle">Welcome back, NHOM02 🔥</p>
+        <h1 class="page-title">Dashboard</h1>
+      </div>
+      <div class="header-right">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="searchInput" placeholder="Tìm thiết bị…" autocomplete="off" />
+        </div>
+        <div class="device-count-badge">
+          <span class="count-num" id="onlineCount">0</span>
+          <span class="count-label">Online</span>
+        </div>
+        <div class="avatar" title="NHOM02">N2</div>
+      </div>
+    </header>
+
+    <!-- ── Stat Cards ── -->
+    <section class="stats-grid">
+
+      <!-- Temperature -->
+      <div class="stat-card card-temp" id="cardTemp">
+        <div class="card-top">
+          <span class="card-label">NHIỆT ĐỘ</span>
+          <span class="card-icon">🔥</span>
+        </div>
+        <div class="card-value" id="tempValue">--</div>
+        <div class="card-unit">°C</div>
+        <div class="card-meta">
+          <span class="card-device" id="tempDevice">Chờ dữ liệu…</span>
+          <span class="card-trend" id="tempTrend"></span>
+        </div>
+      </div>
+
+      <!-- Humidity -->
+      <div class="stat-card card-hum" id="cardHum">
+        <div class="card-top">
+          <span class="card-label">ĐỘ ẨM</span>
+          <span class="card-icon">💧</span>
+        </div>
+        <div class="card-value" id="humValue">--</div>
+        <div class="card-unit">%</div>
+        <div class="card-meta">
+          <span class="card-device" id="humDevice">Chờ dữ liệu…</span>
+          <span class="card-trend" id="humTrend"></span>
+        </div>
+      </div>
+
+      <!-- Pressure -->
+      <div class="stat-card card-press">
+        <div class="card-top">
+          <span class="card-label">ÁP SUẤT</span>
+          <span class="card-icon">🌡️</span>
+        </div>
+        <div class="card-value" id="pressValue">--</div>
+        <div class="card-unit">hPa</div>
+        <div class="card-meta">
+          <span class="card-device" id="pressDevice">Chờ dữ liệu…</span>
+          <span class="card-trend" style="color: var(--accent-purple)">→ Stable</span>
+        </div>
+      </div>
+
+      <!-- Active Devices -->
+      <div class="stat-card card-dev">
+        <div class="card-top">
+          <span class="card-label">THIẾT BỊ</span>
+          <span class="card-icon">📡</span>
+        </div>
+        <div class="card-value" id="deviceCount">0</div>
+        <div class="card-unit">online</div>
+        <div class="card-meta">
+          <span class="card-device">Active now</span>
+          <span class="card-trend" id="lastUpdate" style="color:var(--text-muted)">--</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ── Chart + Device List ── -->
+    <section class="content-grid">
+
+      <!-- History Chart Panel -->
+      <div class="panel chart-panel">
+        <div class="panel-header">
+          <h3>📈 Lịch Sử Dữ Liệu</h3>
+          <div class="chart-controls">
+            <select id="deviceSelect" class="ctrl-select">
+              <option value="">-- Chọn thiết bị --</option>
+            </select>
+            <select id="fieldSelect" class="ctrl-select">
+              <option value="temperature">🌡 Nhiệt độ</option>
+              <option value="humidity">💧 Độ ẩm</option>
+              <option value="pressure">🔵 Áp suất</option>
+            </select>
+            <button class="btn-primary" onclick="loadHistory()">Tải</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="historyChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Device List Panel -->
+      <div class="panel device-panel">
+        <div class="panel-header">
+          <h3>📡 Danh Sách Thiết Bị</h3>
+          <span class="view-all" onclick="refreshDeviceList()">↻ Refresh</span>
+        </div>
+        <div class="device-list" id="deviceList">
+          <div class="empty-state">Chưa có thiết bị nào kết nối</div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ── Control Panel ── -->
+    <section class="panel control-section">
+      <div class="panel-header">
+        <h3>🎛 Điều Khiển Thiết Bị</h3>
+        <span class="target-device">Target: <b id="controlTarget">device_01</b></span>
+      </div>
+      <div class="control-grid">
+
+        <div class="ctrl-card">
+          <div class="ctrl-icon">💡</div>
+          <div class="ctrl-info">
+            <span class="ctrl-name">LED</span>
+            <span class="ctrl-sub">GPIO pin control</span>
+          </div>
+          <button class="toggle-btn" id="ledBtn" data-state="off" onclick="toggleDevice(this,'led')">OFF</button>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-icon">🌀</div>
+          <div class="ctrl-info">
+            <span class="ctrl-name">Quạt</span>
+            <span class="ctrl-sub">Cooling fan</span>
+          </div>
+          <button class="toggle-btn" id="fanBtn" data-state="off" onclick="toggleDevice(this,'fan')">OFF</button>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-icon">🚨</div>
+          <div class="ctrl-info">
+            <span class="ctrl-name">Buzzer</span>
+            <span class="ctrl-sub">Alert system</span>
+          </div>
+          <button class="toggle-btn" id="buzzerBtn" data-state="off" onclick="toggleDevice(this,'buzzer')">OFF</button>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-icon">🔒</div>
+          <div class="ctrl-info">
+            <span class="ctrl-name">Khóa cửa</span>
+            <span class="ctrl-sub">Door lock relay</span>
+          </div>
+          <button class="toggle-btn" id="lockBtn" data-state="off" onclick="toggleDevice(this,'lock')">LOCKED</button>
+        </div>
+
+      </div>
+    </section>
+
+  </main><!-- /main-content -->
+
+  <!-- Toast Container -->
+  <div id="toastContainer"></div>
+
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>
